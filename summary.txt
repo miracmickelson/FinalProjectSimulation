@@ -1,0 +1,7 @@
+Time step: 0.005 s
+Rate constant: 0.05 1/s
+Initial concentration: 0.5 mol/L
+Total reaction time: 92.10499999998872 s
+Final hydrogen peroxide concentration: 0.004999600945868545 mol/L
+Final oxygen concentration: 0.24750019952706573 mol/L
+Half-lives passed: 6

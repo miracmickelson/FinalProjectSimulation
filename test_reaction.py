@@ -9,17 +9,44 @@ import reaction
 
 
 class ReactionTests(unittest.TestCase):
-    def test_new_parameters_returns_input_and_fixed_values(self):
-        with patch("builtins.input", return_value="1.5"):
+    def test_new_parameters_reads_all_values_from_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            filename = os.path.join(directory, "simulation_parameters.txt")
+            with open(filename, "w", encoding="utf-8") as parameters_file:
+                parameters_file.write(
+                    "time_step = 0.1\n"
+                    "initial_concentration = 1.5\n"
+                    "rate_constant = 0.2\n"
+                )
+            with patch.object(reaction, "PARAMETERS_FILE", filename):
+                result = reaction.new_parameters()
+
             self.assertEqual(
-                reaction.new_parameters(),
-                (reaction.TIME_STEP, 1.5, reaction.RATE_CONSTANT),
+                result,
+                (0.1, 1.5, 0.2),
             )
 
     def test_new_parameters_rejects_negative_concentration(self):
-        with patch("builtins.input", return_value="-1"):
-            with self.assertRaises(ValueError):
-                reaction.new_parameters()
+        with tempfile.TemporaryDirectory() as directory:
+            filename = os.path.join(directory, "simulation_parameters.txt")
+            with open(filename, "w", encoding="utf-8") as parameters_file:
+                parameters_file.write(
+                    "time_step = 0.1\n"
+                    "initial_concentration = -1\n"
+                    "rate_constant = 0.2\n"
+                )
+            with patch.object(reaction, "PARAMETERS_FILE", filename):
+                with self.assertRaisesRegex(ValueError, "cannot be negative"):
+                    reaction.new_parameters()
+
+    def test_new_parameters_rejects_missing_parameters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            filename = os.path.join(directory, "simulation_parameters.txt")
+            with open(filename, "w", encoding="utf-8") as parameters_file:
+                parameters_file.write("time_step = 0.1\n")
+            with patch.object(reaction, "PARAMETERS_FILE", filename):
+                with self.assertRaisesRegex(ValueError, "Missing simulation parameter"):
+                    reaction.new_parameters()
 
     def test_step_reaction_updates_time_concentration_and_rate(self):
         result = reaction.step_reaction(0.5, 2.0, 0.1, 1.0)

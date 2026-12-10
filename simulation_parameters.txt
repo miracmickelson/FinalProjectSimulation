@@ -1,0 +1,4 @@
+# Simulation parameters; time is in seconds and concentrations are in mol/L.
+time_step = 0.005
+initial_concentration = 0.5
+rate_constant = 0.05

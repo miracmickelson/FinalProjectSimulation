@@ -1,13 +1,18 @@
+#########################################
+# Programmer: Mira Mickelson
+# Final Project
+# Last Edit Date:
+#########################################
+
 """
 Final Project Simulation
 
-Simulate the decomposition of hydrogen peroxide. The program prompts for the initial concentration and uses fixed,
-illustrative values for the rate constant and time step.
+Simulate the decomposition of hydrogen peroxide using parameters from a text file.
 
 Functions
 ---------
 new_parameters
-    Get user input for initial parameters #MAYBE?#
+    Read and validate initial parameters from a text file.
 step_reaction
     Calculate the reaction state after one time step.
 count_half_lives
@@ -33,26 +38,68 @@ Concentrations are in mol/L, time is in seconds
 
 Simulation parameters
 ---------------------
-initial_concentration is entered by the user; time_step and rate_constant are fixed below.
+time_step, initial_concentration, and rate_constant are read from
+simulation_parameters.txt.
 """
 
 import csv
 import math
+from pathlib import Path
 
-TIME_STEP = 0.005
-RATE_CONSTANT = 0.05  # Illustrative; actual kinetics depend on reaction conditions.
+PARAMETERS_FILE = "simulation_parameters.txt"
 
 
 def new_parameters():
-    """Get the initial concentration and return the fixed simulation parameters"""
-    initial_concentration = float(input("Enter the initial concentration (mol/L): "))
+    """Read and validate the simulation parameters from the parameters file."""
+    parameters_path = Path(PARAMETERS_FILE)
+    if not parameters_path.is_absolute():
+        parameters_path = Path(__file__).resolve().parent / parameters_path
+    parsed_parameters = {}
+    with parameters_path.open(encoding="utf-8") as parameters_file:
+        for line_number, line in enumerate(parameters_file, start=1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if "=" not in line:
+                raise ValueError(
+                    f"Invalid parameter format on line {line_number}; expected key=value."
+                )
+            name, value = (part.strip() for part in line.split("=", 1))
+            if name not in {"time_step", "initial_concentration", "rate_constant"}:
+                raise ValueError(f"Unknown simulation parameter '{name}'.")
+            if name in parsed_parameters:
+                raise ValueError(f"Duplicate simulation parameter '{name}'.")
+            try:
+                parsed_parameters[name] = float(value)
+            except ValueError as error:
+                raise ValueError(
+                    f"Simulation parameter '{name}' must be a number."
+                ) from error
 
-    if not math.isfinite(initial_concentration):
-        raise ValueError("Initial concentration must be a finite number.")
-    if initial_concentration < 0:
+    required_parameters = {"time_step", "initial_concentration", "rate_constant"}
+    missing_parameters = required_parameters - parsed_parameters.keys()
+    if missing_parameters:
+        raise ValueError(
+            "Missing simulation parameter(s): "
+            + ", ".join(sorted(missing_parameters))
+            + "."
+        )
+
+    for name, value in parsed_parameters.items():
+        if not math.isfinite(value):
+            raise ValueError(f"Simulation parameter '{name}' must be finite.")
+    if parsed_parameters["time_step"] <= 0:
+        raise ValueError("Time step must be greater than zero.")
+    if parsed_parameters["initial_concentration"] < 0:
         raise ValueError("Initial concentration cannot be negative.")
+    if parsed_parameters["rate_constant"] <= 0:
+        raise ValueError("Rate constant must be greater than zero.")
 
-    return TIME_STEP, initial_concentration, RATE_CONSTANT
+    return (
+        parsed_parameters["time_step"],
+        parsed_parameters["initial_concentration"],
+        parsed_parameters["rate_constant"],
+    )
 
 
 def step_reaction(time_step, initial_concentration, rate_constant, next_time):

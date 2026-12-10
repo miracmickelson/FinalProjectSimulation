@@ -25,6 +25,10 @@ write_summary
     Write parameters and simulation metrics to a text file.
 write_trajectory
     Write time-series data to a CSV file.
+plot_scenarios
+    Run both parameter sets and display their three-panel comparison.
+format_plot_axis
+    Apply the shared simulation plot colors and formatting.
 main
     Coordinate the program workflow.
 
@@ -47,6 +51,110 @@ import math
 from pathlib import Path
 
 PARAMETERS_FILE = "simulation_parameters.txt"
+PLOT_PALETTE = {
+    "scenario_1": "#2878A5",
+    "scenario_2": "#D97745",
+    "background": "#FAF8F3",
+    "text": "#263238",
+    "grid": "#D8DEE5",
+}
+_SCENARIO_PARAMETER_FILES = {
+    "Scenario 1": "simulation_parameters.txt",
+    "Scenario 2": "simulation_custom_parameters.txt",
+}
+
+
+def format_plot_axis(axis, title, x_label, y_label):
+    """Apply consistent styling to a Matplotlib axis."""
+    axis.set_facecolor(PLOT_PALETTE["background"])
+    axis.set_title(title, color=PLOT_PALETTE["text"], fontsize=10, fontweight="bold")
+    axis.set_xlabel(x_label, color=PLOT_PALETTE["text"], fontsize=9)
+    axis.set_ylabel(y_label, color=PLOT_PALETTE["text"], fontsize=9)
+    axis.tick_params(axis="both", colors=PLOT_PALETTE["text"], labelsize=8)
+    axis.grid(
+        True,
+        color=PLOT_PALETTE["grid"],
+        linestyle=":",
+        linewidth=0.8,
+    )
+    axis.set_axisbelow(True)
+    for spine in axis.spines.values():
+        spine.set_color(PLOT_PALETTE["grid"])
+
+
+def plot_scenarios():
+    """Run both parameter sets and display their three-panel comparison."""
+    import matplotlib.pyplot as plt
+
+    global PARAMETERS_FILE
+    previous_parameter_file = PARAMETERS_FILE
+    results = {}
+    try:
+        for scenario, parameter_file in _SCENARIO_PARAMETER_FILES.items():
+            PARAMETERS_FILE = parameter_file
+            results[scenario] = simulate_reaction()
+    finally:
+        PARAMETERS_FILE = previous_parameter_file
+
+    figure, axes = plt.subplots(
+        2,
+        3,
+        figsize=(17, 8),
+        squeeze=False,
+        sharex="col",
+        sharey="col",
+    )
+    for row, (scenario, result) in enumerate(results.items()):
+        time = [point[0] for point in result[-1]]
+        peroxide = [point[1] for point in result[-1]]
+        rate = [point[3] for point in result[-1]]
+        rate_constant = result[2]
+        color = PLOT_PALETTE[f"scenario_{row + 1}"]
+
+        format_plot_axis(
+            axes[row, 0],
+            f"{scenario}: H2O2 concentration over time",
+            "Time (s)",
+            "Concentration (mol/L)",
+        )
+        axes[row, 0].plot(time, peroxide, color=color, linewidth=2)
+
+        format_plot_axis(
+            axes[row, 1],
+            f"{scenario}: Decay rate over time",
+            "Time (s)",
+            "Rate (mol/L/s)",
+        )
+        axes[row, 1].plot(time, rate, color=color, linewidth=2)
+
+        format_plot_axis(
+            axes[row, 2],
+            f"{scenario}: Rate vs H2O2 concentration",
+            "H2O2 concentration (mol/L)",
+            "Rate (mol/L/s)",
+        )
+        axes[row, 2].plot(
+            peroxide,
+            rate,
+            color=color,
+            linewidth=2,
+            label=rf"$r_{{decay}}=-k[H_2O_2]$, $k={rate_constant:g}\,\mathrm{{s}}^{{-1}}$",
+        )
+        axes[row, 2].legend(
+            loc="center left",
+            bbox_to_anchor=(1.02, 0.5),
+            frameon=False,
+            fontsize=8,
+            labelcolor=PLOT_PALETTE["text"],
+        )
+
+    figure.suptitle(
+        "Hydrogen Peroxide Decomposition by Scenario",
+        fontsize=14,
+        fontweight="bold",
+    )
+    figure.tight_layout(rect=(0, 0, 0.83, 0.96))
+    plt.show()
 
 
 def new_parameters():

@@ -27,6 +27,8 @@ write_trajectory
     Write time-series data to a CSV file.
 plot_scenarios
     Run both parameter sets and display their three-panel comparison.
+animate_scenarios
+    Create a synchronized comparison animation for both parameter sets.
 format_plot_axis
     Apply the shared simulation plot colors and formatting.
 main
@@ -62,6 +64,12 @@ _SCENARIO_PARAMETER_FILES = {
     "Scenario 1": "simulation_parameters.txt",
     "Scenario 2": "simulation_custom_parameters.txt",
 }
+GRAPH_CAPTIONS = (
+    "With a larger rate constant (double), the concentration drops off much faster, "
+    "and the reaction completes in half the time.",
+    "The larger rate constant causes the initial rate to be much larger",
+    "The slope of this graph equals the rate constant",
+)
 
 
 def format_plot_axis(axis, title, x_label, y_label):
@@ -99,7 +107,7 @@ def plot_scenarios():
     figure, axes = plt.subplots(
         2,
         3,
-        figsize=(17, 8),
+        figsize=(17, 9),
         squeeze=False,
         sharex="col",
         sharey="col",
@@ -153,8 +161,266 @@ def plot_scenarios():
         fontsize=14,
         fontweight="bold",
     )
-    figure.tight_layout(rect=(0, 0, 0.83, 0.96))
+    figure.tight_layout(rect=(0, 0.12, 0.83, 0.96))
+    for column, caption in enumerate(GRAPH_CAPTIONS):
+        words = caption.split()
+        caption_lines = [
+            " ".join(words[index : index + 7])
+            for index in range(0, len(words), 7)
+        ]
+        position = axes[-1, column].get_position()
+        figure.text(
+            (position.x0 + position.x1) / 2,
+            0.09,
+            "\n".join(caption_lines),
+            ha="center",
+            va="top",
+            fontsize=9,
+            color=PLOT_PALETTE["text"],
+        )
     plt.show()
+
+
+def _create_scenario_animation(scenario_results):
+    """Create a synchronized comparison animation for both scenarios."""
+    import matplotlib.pyplot as plt
+    from matplotlib.animation import FuncAnimation
+
+    longest_time = max(result[3] for _, result, _ in scenario_results)
+    maximum_concentration = max(result[1] for _, result, _ in scenario_results)
+    frame_count = 36
+    animation_times = [
+        index * longest_time / (frame_count - 1) for index in range(frame_count)
+    ]
+    figure, axes = plt.subplots(
+        2,
+        2,
+        figsize=(12, 7),
+        squeeze=False,
+    )
+    figure.patch.set_facecolor(PLOT_PALETTE["background"])
+    figure.suptitle(
+        "Hydrogen Peroxide Decomposition: Scenario Comparison",
+        fontsize=14,
+        fontweight="bold",
+        color=PLOT_PALETTE["text"],
+    )
+    figure.subplots_adjust(left=0.07, right=0.98, bottom=0.10, top=0.80, wspace=0.23, hspace=0.42)
+    x_positions = [0.25, 0.39, 0.53, 0.67, 0.81]
+    oxygen_color = "#388E7A"
+    scenario_artists = []
+
+    for column, (scenario, result, color) in enumerate(scenario_results):
+        time_step, initial_concentration, rate_constant = result[:3]
+        trajectory = result[-1]
+        times = [point[0] for point in trajectory]
+        peroxide = [point[1] for point in trajectory]
+        oxygen = [point[2] for point in trajectory]
+        half_life = math.log(2) / rate_constant
+
+        molecule_axis = axes[0, column]
+        molecule_axis.set_facecolor(PLOT_PALETTE["background"])
+        molecule_axis.set(xlim=(0, 1), ylim=(0, 1))
+        molecule_axis.axis("off")
+        molecule_axis.set_title(
+            f"{scenario}: representative molecules",
+            color=PLOT_PALETTE["text"],
+            fontsize=10,
+            fontweight="bold",
+        )
+        molecule_axis.text(
+            0.5,
+            0.94,
+            r"$2H_2O_2 \rightarrow 2H_2O + O_2$",
+            ha="center",
+            color=PLOT_PALETTE["text"],
+            fontsize=10,
+        )
+        groups = {
+            "H₂O₂": (color, [(x, y) for y in (0.73, 0.61) for x in x_positions], 1),
+            "H₂O": (
+                "#8796A5",
+                [(x, y) for y in (0.42, 0.30) for x in x_positions],
+                0,
+            ),
+            "O₂": ("#388E7A", [(x, 0.12) for x in x_positions], 0),
+        }
+        molecule_artists = {}
+        for label, (molecule_color, positions, alpha) in groups.items():
+            x_values, y_values = zip(*positions)
+            molecule_artists[label] = molecule_axis.scatter(
+                x_values,
+                y_values,
+                s=360,
+                color=molecule_color,
+                edgecolors=PLOT_PALETTE["text"],
+                linewidths=0.7,
+                alpha=alpha,
+            )
+            molecule_axis.text(
+                0.02,
+                sum(y_values) / len(y_values),
+                label,
+                ha="left",
+                va="center",
+                color=PLOT_PALETTE["text"],
+                fontsize=8,
+            )
+
+        readout = figure.text(
+            (column + 0.5) / 2,
+            0.89,
+            "",
+            ha="center",
+            va="top",
+            color=PLOT_PALETTE["text"],
+            fontsize=8,
+        )
+        history_axis = axes[1, column]
+        format_plot_axis(
+            history_axis,
+            f"{scenario}: concentration history",
+            "Time (s)",
+            "Concentration (mol/L)",
+        )
+        history_axis.set_xlim(0, longest_time if longest_time > 0 else time_step)
+        history_axis.set_ylim(
+            0,
+            maximum_concentration * 1.1 if maximum_concentration else 1,
+        )
+        peroxide_line, = history_axis.plot(
+            [],
+            [],
+            color=color,
+            linewidth=2,
+            label="H₂O₂",
+        )
+        oxygen_line, = history_axis.plot(
+            [],
+            [],
+            color=oxygen_color,
+            linewidth=2,
+            label="O₂",
+        )
+        time_cursor = history_axis.axvline(
+            0,
+            color=PLOT_PALETTE["text"],
+            linestyle=":",
+        )
+        peroxide_marker, = history_axis.plot([], [], "o", color=color, markersize=5)
+        oxygen_marker, = history_axis.plot(
+            [],
+            [],
+            "o",
+            color=oxygen_color,
+            markersize=5,
+        )
+        history_axis.legend(frameon=False, labelcolor=PLOT_PALETTE["text"])
+        scenario_artists.append(
+            (
+                times,
+                peroxide,
+                oxygen,
+                initial_concentration,
+                half_life,
+                molecule_artists,
+                readout,
+                peroxide_line,
+                oxygen_line,
+                time_cursor,
+                peroxide_marker,
+                oxygen_marker,
+            )
+        )
+
+    figure.text(
+        0.5,
+        0.035,
+        "Particle opacity represents concentration",
+        ha="center",
+        color=PLOT_PALETTE["text"],
+        fontsize=8,
+    )
+
+    def update(frame_number):
+        animation_time = animation_times[frame_number]
+        for (
+            times,
+            peroxide,
+            oxygen,
+            initial_concentration,
+            half_life,
+            molecule_artists,
+            readout,
+            peroxide_line,
+            oxygen_line,
+            time_cursor,
+            peroxide_marker,
+            oxygen_marker,
+        ) in scenario_artists:
+            current_time = min(animation_time, times[-1])
+            trajectory_index = min(
+                round(current_time / times[-1] * (len(times) - 1)),
+                len(times) - 1,
+            ) if times[-1] > 0 else 0
+            current_time = times[trajectory_index]
+            current_peroxide = peroxide[trajectory_index]
+            current_oxygen = oxygen[trajectory_index]
+            remaining_fraction = (
+                current_peroxide / initial_concentration
+                if initial_concentration > 0
+                else 0
+            )
+            reacted_fraction = 1 - remaining_fraction
+            molecule_artists["H₂O₂"].set_alpha(remaining_fraction)
+            molecule_artists["H₂O"].set_alpha(reacted_fraction)
+            molecule_artists["O₂"].set_alpha(reacted_fraction)
+            peroxide_line.set_data(times[: trajectory_index + 1], peroxide[: trajectory_index + 1])
+            oxygen_line.set_data(times[: trajectory_index + 1], oxygen[: trajectory_index + 1])
+            time_cursor.set_xdata([current_time, current_time])
+            peroxide_marker.set_data([current_time], [current_peroxide])
+            oxygen_marker.set_data([current_time], [current_oxygen])
+            finished = animation_time >= times[-1]
+            readout.set_text(
+                f"Time: {current_time:.2f} s"
+                f"{' (complete)' if finished else ''} | "
+                f"[H₂O₂]: {current_peroxide:.4f} mol/L | "
+                f"[O₂]: {current_oxygen:.4f} mol/L\n"
+                f"Half-lives passed: {math.floor(current_time / half_life)}"
+            )
+
+    animation = FuncAnimation(
+        figure,
+        update,
+        frames=range(frame_count),
+        interval=200,
+        repeat=True,
+        blit=False,
+    )
+    return animation
+
+
+def animate_scenarios():
+    """Create one synchronized animation comparing both parameter scenarios."""
+    import matplotlib.pyplot as plt
+
+    global PARAMETERS_FILE
+    previous_parameter_file = PARAMETERS_FILE
+    results = {}
+    try:
+        for scenario, parameter_file in _SCENARIO_PARAMETER_FILES.items():
+            PARAMETERS_FILE = parameter_file
+            results[scenario] = simulate_reaction()
+    finally:
+        PARAMETERS_FILE = previous_parameter_file
+
+    scenario_results = [
+        (scenario, result, PLOT_PALETTE[f"scenario_{index}"])
+        for index, (scenario, result) in enumerate(results.items(), start=1)
+    ]
+    animation = _create_scenario_animation(scenario_results)
+    plt.close(animation._fig)
+    return [animation]
 
 
 def new_parameters():

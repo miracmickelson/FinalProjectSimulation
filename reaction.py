@@ -1,52 +1,9 @@
 #########################################
 # Programmer: Mira Mickelson
 # Final Project
-# Last Edit Date:
+# Last Edit Date: 12/13/26
 #########################################
 
-"""
-Final Project Simulation
-
-Simulate the decomposition of hydrogen peroxide using parameters from a text file.
-
-Functions
----------
-new_parameters
-    Read and validate initial parameters from a text file.
-step_reaction
-    Calculate the reaction state after one time step.
-count_half_lives
-    Decide if a half life passed.
-check_if_complete
-    Decide whether the reaction is effectively complete.
-simulate_reaction
-    Run the simulation and calculate total reaction time, final oxygen gas concentration, and half life count.
-write_summary
-    Write parameters and simulation metrics to a text file.
-write_trajectory
-    Write time-series data to a CSV file.
-plot_scenarios
-    Run both parameter sets and display their three-panel comparison.
-animate_scenarios
-    Create a synchronized comparison animation for both parameter sets.
-format_plot_axis
-    Apply the shared simulation plot colors and formatting.
-main
-    Coordinate the program workflow.
-
-Physics model
--------------
-rate_of_decay = - rate_constant * next_concentration
-next_concentration = initial_concentration * e ^ ( - rate_constant * next_time)
-half_life = ln (2) / rate_constant
-
-Concentrations are in mol/L, time is in seconds
-
-Simulation parameters
----------------------
-time_step, initial_concentration, and rate_constant are read from
-simulation_parameters.txt.
-"""
 
 import csv
 import math
@@ -73,7 +30,17 @@ GRAPH_CAPTIONS = (
 
 
 def format_plot_axis(axis, title, x_label, y_label):
-    """Apply consistent styling to a Matplotlib axis."""
+    """Apply consistent styling to a Matplotlib axis.
+
+    Args:
+        axis: Matplotlib axis to format.
+        title (str): Title displayed above the axis.
+        x_label (str): Label displayed on the horizontal axis.
+        y_label (str): Label displayed on the vertical axis.
+
+    Returns:
+        None
+    """
     axis.set_facecolor(PLOT_PALETTE["background"])
     axis.set_title(title, color=PLOT_PALETTE["text"], fontsize=10, fontweight="bold")
     axis.set_xlabel(x_label, color=PLOT_PALETTE["text"], fontsize=9)
@@ -91,7 +58,14 @@ def format_plot_axis(axis, title, x_label, y_label):
 
 
 def plot_scenarios():
-    """Run both parameter sets and display their three-panel comparison."""
+    """Run both parameter sets and display their three-panel comparison.
+
+    Args:
+        None
+
+    Returns:
+        None
+    """
     import matplotlib.pyplot as plt
 
     global PARAMETERS_FILE
@@ -182,7 +156,15 @@ def plot_scenarios():
 
 
 def _create_scenario_animation(scenario_results):
-    """Create a synchronized comparison animation for both scenarios."""
+    """Create a synchronized comparison animation for both scenarios.
+
+    Args:
+        scenario_results (list): Two-item scenario entries containing the scenario
+            name, simulation result tuple, and Matplotlib color.
+
+    Returns:
+        matplotlib.animation.FuncAnimation: The configured synchronized animation.
+    """
     import matplotlib.pyplot as plt
     from matplotlib.animation import FuncAnimation
 
@@ -343,6 +325,14 @@ def _create_scenario_animation(scenario_results):
     )
 
     def update(frame_number):
+        """Update both scenario plots for one animation frame.
+
+        Args:
+            frame_number (int): Index of the current animation frame.
+
+        Returns:
+            None
+        """
         animation_time = animation_times[frame_number]
         for (
             times,
@@ -401,7 +391,14 @@ def _create_scenario_animation(scenario_results):
 
 
 def animate_scenarios():
-    """Create one synchronized animation comparing both parameter scenarios."""
+    """Create one synchronized animation comparing both parameter scenarios.
+
+    Args:
+        None
+
+    Returns:
+        list: A list containing the Matplotlib animation object.
+    """
     import matplotlib.pyplot as plt
 
     global PARAMETERS_FILE
@@ -424,7 +421,17 @@ def animate_scenarios():
 
 
 def new_parameters():
-    """Read and validate the simulation parameters from the parameters file."""
+    """Read and validate the simulation parameters from the parameters file.
+
+    Args:
+        None
+
+    Returns:
+        tuple: The time step, initial concentration, and rate constant.
+
+    Raises:
+        ValueError: If the file is malformed or contains invalid or missing values.
+    """
     parameters_path = Path(PARAMETERS_FILE)
     if not parameters_path.is_absolute():
         parameters_path = Path(__file__).resolve().parent / parameters_path
@@ -477,7 +484,18 @@ def new_parameters():
 
 
 def step_reaction(time_step, initial_concentration, rate_constant, next_time):
-    """Calculate new states for all variables after one time step"""
+    """Calculate the time, concentration, and decay rate after one time step.
+
+    Args:
+        time_step (float): Duration added during the simulation step, in seconds.
+        initial_concentration (float): Initial hydrogen peroxide concentration,
+            in moles per liter.
+        rate_constant (float): First-order rate constant, in inverse seconds.
+        next_time (float): Current elapsed time before the step, in seconds.
+
+    Returns:
+        tuple: The updated time, hydrogen peroxide concentration, and decay rate.
+    """
     next_time = next_time + time_step
     next_concentration = initial_concentration * math.exp(-rate_constant * next_time)
     rate_of_decay = -rate_constant * next_concentration
@@ -486,7 +504,16 @@ def step_reaction(time_step, initial_concentration, rate_constant, next_time):
 
 
 def count_half_lives(previous_time, next_time, rate_constant):
-    """Return whether this step crossed a half-life boundary"""
+    """Determine whether a step crosses a half-life boundary.
+
+    Args:
+        previous_time (float): Elapsed time before the step, in seconds.
+        next_time (float): Elapsed time after the step, in seconds.
+        rate_constant (float): First-order rate constant, in inverse seconds.
+
+    Returns:
+        bool: True if the step crosses at least one additional half-life.
+    """
     half_life = math.log(2) / rate_constant
     previous_half_lives = math.floor(previous_time / half_life)
     next_half_lives = math.floor(next_time / half_life)
@@ -495,12 +522,33 @@ def count_half_lives(previous_time, next_time, rate_constant):
 
 
 def check_if_complete(initial_concentration, next_concentration):
-    """Return whether 1% or less of the initial concentration remains"""
+    """Check whether the reaction has reached the 1 percent cutoff.
+
+    Args:
+        initial_concentration (float): Initial hydrogen peroxide concentration,
+            in moles per liter.
+        next_concentration (float): Current hydrogen peroxide concentration,
+            in moles per liter.
+
+    Returns:
+        bool: True if 1 percent or less of the initial concentration remains.
+    """
     return next_concentration <= initial_concentration * 0.01
 
 
 def simulate_reaction():
-    """Run the simulation and return its results and time-series data."""
+    """Run the hydrogen peroxide decomposition simulation.
+
+    Args:
+        None
+
+    Returns:
+        tuple: Contains time step, initial concentration, rate constant, total
+        time, final hydrogen peroxide concentration, final oxygen concentration,
+        half-life count, and trajectory points. Each trajectory point contains
+        time, hydrogen peroxide concentration, oxygen concentration, and decay
+        rate.
+    """
     time_step, initial_concentration, rate_constant = new_parameters()
     next_time = 0.0
     next_concentration = initial_concentration
@@ -540,7 +588,24 @@ def write_summary(
     half_life_count,
     filename="summary.txt",
 ):
-    """Write parameters and simulation results to a text file"""
+    """Write parameters and simulation results to a text file.
+
+    Args:
+        time_step (float): Duration of each simulation step, in seconds.
+        initial_concentration (float): Initial hydrogen peroxide concentration,
+            in moles per liter.
+        rate_constant (float): First-order rate constant, in inverse seconds.
+        total_time (float): Total simulated reaction time, in seconds.
+        final_concentration (float): Final hydrogen peroxide concentration,
+            in moles per liter.
+        final_oxygen_concentration (float): Final oxygen concentration,
+            in moles per liter.
+        half_life_count (int): Number of half-life boundaries crossed.
+        filename (str or pathlib.Path): Destination summary file path.
+
+    Returns:
+        None
+    """
     with open(filename, "w", encoding="utf-8") as summary_file:
         summary_file.write(f"Time step: {time_step} s\n")
         summary_file.write(f"Rate constant: {rate_constant} 1/s\n")
@@ -552,7 +617,16 @@ def write_summary(
 
 
 def write_trajectory(trajectory, filename="trajectory.csv"):
-    """Write time-series data to a CSV file"""
+    """Write time-series trajectory data to a CSV file.
+
+    Args:
+        trajectory (list): Four-item tuples containing time, hydrogen peroxide
+            concentration, oxygen concentration, and decay rate.
+        filename (str or pathlib.Path): Destination CSV file path.
+
+    Returns:
+        None
+    """
     with open(filename, "w", newline="", encoding="utf-8") as trajectory_file:
         writer = csv.writer(trajectory_file)
         writer.writerow(
@@ -567,7 +641,14 @@ def write_trajectory(trajectory, filename="trajectory.csv"):
 
 
 def main():
-    """Coordinates all workflow"""
+    """Coordinate simulation and output-file generation.
+
+    Args:
+        None
+
+    Returns:
+        None
+    """
     (   
         time_step,
         initial_concentration,
